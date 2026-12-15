@@ -1,0 +1,125 @@
+name: Branch release
+
+# Publishes a build of a feature branch as a GitHub release named after the
+# branch, and refreshes it on every push to the branch. Lives only on the
+# default branch (workflow_run reads it from there), so the feature branches
+# stay untouched.
+#
+# The branch's own CI ("CI") only acts as the trigger: it still uses
+# actions/upload-artifact@v3, which GitHub no longer runs, so this workflow
+# builds the pushed commit itself, in the libogc2 image.
+
+on:
+  workflow_run:
+    workflows: ["CI"]
+    types: [completed]
+    branches: [feat/mmce]
+  workflow_dispatch:
+    inputs:
+      branch:
+        description: Branch to build and release
+        default: feat/mmce
+        required: true
+
+permissions:
+  contents: write
+
+concurrency:
+  group: branch-release-${{ github.event.workflow_run.head_branch || inputs.branch }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build cubiboot
+    runs-on: ubuntu-latest
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.event == 'push' &&
+       github.event.workflow_run.head_repository.full_name == github.repository)
+    container: ghcr.io/extremscorner/libogc2:latest
+
+    steps:
+    - name: Install packages
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y --no-install-recommends golang python3-pip
+        sudo pip3 install --break-system-packages pyelftools==0.28
+
+    - name: Checkout
+      uses: actions/checkout@v4
+      with:
+        ref: ${{ github.event.workflow_run.head_sha || inputs.branch }}
+
+    - name: Build cubeboot
+      run: cd entry && make clean && make
+
+    - name: Collect files
+      run: |
+        mkdir -p dist
+        cp cubeboot/cubeboot.dol dist/cubeboot.dol
+        cp entry/entry.dol dist/entry.dol
+        git config --global --add safe.directory "$PWD"
+        git rev-parse HEAD > dist.sha
+
+    - name: Upload
+      uses: actions/upload-artifact@v4
+      with:
+        name: dist
+        path: |
+          dist/
+          dist.sha
+
+  release:
+    name: Update branch release
+    needs: build
+    runs-on: ubuntu-latest
+
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      BRANCH: ${{ github.event.workflow_run.head_branch || inputs.branch }}
+
+    steps:
+    - name: Download build
+      uses: actions/download-artifact@v4
+      with:
+        name: dist
+
+    - name: Move tag
+      id: tag
+      run: |
+        SHA=$(cat dist.sha)
+        # A tag named like the branch would make the ref ambiguous: use '-' for '/'.
+        TAG=${BRANCH//\//-}
+        echo "sha=$SHA" >> "$GITHUB_OUTPUT"
+        echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+        if gh api "repos/$GH_REPO/git/ref/tags/$TAG" --silent 2>/dev/null; then
+          gh api -X PATCH "repos/$GH_REPO/git/refs/tags/$TAG" -f sha="$SHA" -F force=true --silent
+        else
+          gh api -X POST "repos/$GH_REPO/git/refs" -f ref="refs/tags/$TAG" -f sha="$SHA" --silent
+        fi
+
+    - name: Publish release
+      env:
+        TAG: ${{ steps.tag.outputs.tag }}
+        SHA: ${{ steps.tag.outputs.sha }}
+      run: |
+        SUBJECT=$(gh api "repos/$GH_REPO/commits/$SHA" --jq '.commit.message | split("\n")[0]')
+        cat > notes.md <<EOF
+        Automatic build of branch \`$BRANCH\`.
+
+        Commit: $SHA — $SUBJECT
+        Built: $(date -u '+%Y-%m-%d %H:%M UTC') by [run $GITHUB_RUN_ID]($GITHUB_SERVER_URL/$GH_REPO/actions/runs/$GITHUB_RUN_ID)
+
+        - \`cubeboot.dol\`: the cubiboot loader
+        - \`entry.dol\`: the IPL stage-1 entry (PicoBoot / ipl payload)
+
+        This release is replaced on every push to the branch.
+        EOF
+        if gh release view "$TAG" >/dev/null 2>&1; then
+          gh release edit "$TAG" --title "$BRANCH" --notes-file notes.md
+          gh release upload "$TAG" dist/cubeboot.dol dist/entry.dol --clobber
+        else
+          gh release create "$TAG" dist/cubeboot.dol dist/entry.dol --title "$BRANCH" \
+            --notes-file notes.md --verify-tag
+        fi
