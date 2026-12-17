@@ -500,7 +500,9 @@ __attribute_used__ void bs2start() {
     // no IPL code should be running after this point
 
     extern void tsd_set_native(bool native);
+    extern void mmce_set_native(bool native);
     tsd_set_native(true);
+    mmce_set_native(true);
 
     while (!PADSync());
     OSDisableInterrupts();

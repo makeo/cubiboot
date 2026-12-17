@@ -24,7 +24,7 @@ __attribute_data__ int emu_sd_device;
 #else
 int emu_sd_device = -1;
 #endif
-static const char* device_prio[] = { "sdc", "sdb", "sda" };
+static const char* device_prio[] = { "sdc", "sdb", "sda", "mcpb", "mcpa" };
 
 static bool passthrough = false;
 
