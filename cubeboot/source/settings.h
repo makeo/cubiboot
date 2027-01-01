@@ -12,7 +12,9 @@ typedef struct settings {
     u32 preboot_delay_ms;
     u32 postboot_delay_ms;
     char *default_program;
+    char *nopad_program;
     char *boot_buttons[MAX_BUTTONS];
+    u32 pad_detect;   // 1 ipl (default), 0 off
 } settings_t;
 
 extern char *buttons_names[];

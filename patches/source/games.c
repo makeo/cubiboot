@@ -426,7 +426,7 @@ ok_png gm_png_decode(void *file_buf, size_t file_size) {
 // HELPERS
 static char *valid_game_exts[] = {".gcm", ".iso", ".fdi"};
 static char *valid_prog_exts[] = {".dol", ".dol+cli"}; // TODO: add .elf
-static gm_file_type_t gm_get_file_type(const char *path) {
+gm_file_type_t gm_get_file_type(const char *path) {
     const char *ext = strrchr(path, '.');
     if (ext == NULL) return GM_FILE_TYPE_UNKNOWN;
 

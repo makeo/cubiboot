@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+- controller boot rules: `button_<name>` (DOL, game image or `stop`), `default_program`, `nopad_program` for a boot without a controller, `pad_detect` (docs/settings.md)
+- docs/settings.md lists every setting; docs/config.ini is a complete example
+
 ## [0.1.4] - Boot Held Button Programs
 
 ### Details

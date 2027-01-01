@@ -309,6 +309,14 @@ int main(int argc, char **argv) {
     set_patch_value(symshdr, syment, symstringdata, "preboot_delay_ms", settings.preboot_delay_ms);
     set_patch_value(symshdr, syment, symstringdata, "postboot_delay_ms", settings.postboot_delay_ms);
 
+    // controller boot rule paths (padrule.c)
+    set_patch_string(symshdr, syment, symstringdata, "padrule_nopad", 0, settings.nopad_program, PADRULE_PATH_MAX, true);
+    set_patch_string(symshdr, syment, symstringdata, "padrule_default", 0, settings.default_program, PADRULE_PATH_MAX, true);
+    for (int i = 0; i < MAX_BUTTONS; i++) {
+        set_patch_string(symshdr, syment, symstringdata, "padrule_button", i * PADRULE_PATH_MAX, settings.boot_buttons[i], PADRULE_PATH_MAX, true);
+    }
+    set_patch_value(symshdr, syment, symstringdata, "pad_detect", settings.pad_detect);
+
     // // Copy settings string
     // void *cube_logo_ptr = (void*)get_symbol_value(symshdr, syment, symstringdata, "cube_logo_path");
     // if (cube_logo_ptr != NULL && settings.cube_logo != NULL) {

@@ -114,3 +114,6 @@ void gm_start_thread(const char *target);
 void gm_line_changed(int delta);
 bool gm_can_move();
 gm_file_entry_t *gm_get_game_entry(int index);
+
+// file type by extension (.gcm/.iso/.fdi = game, .dol/.dol+cli = program)
+gm_file_type_t gm_get_file_type(const char *path);

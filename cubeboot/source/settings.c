@@ -17,13 +17,13 @@ char *buttons_names[] = {
     "right", // RIGHT	0x0002
     "down",  // DOWN	0x0004
     "up",    // UP		0x0008
-    "_",     // Z		0x0010 (NOT ALLOWED) used to switch sound
-    "_",     // R		0x0020 (NOT ALLOWED) used by bootloader
-    "_",     // L		0x0040 (NOT ALLOWED) used by bootloader
+    "_",     // Z		0x0010 (NOT ALLOWED) the IPL's boot-sound switch
+    "r",     // R		0x0020
+    "l",     // L		0x0040
     "_",     // origin  0x0080 (NOT ALLOWED) used by pad library
-    "_",     // A		0x0100 (NOT ALLOWED) used to force menu
+    "a",     // A		0x0100 (forces the menu while unbound)
     "b",     // B		0x0200
-    "_",     // X		0x0400 (NOT ALLOWED) used by bootloader
+    "x",     // X		0x0400
     "y",     // Y		0x0800
     "start", // START	0x1000
 };
@@ -75,6 +75,21 @@ void load_settings() {
     if (default_program != NULL) {
         iprintf("Found default_program = %s\n", default_program);
         settings.default_program = (char*)default_program;
+    }
+
+    // program to boot when no controller is connected at the end of the animation
+    const char *nopad_program = ini_get(conf, "cubeboot", "nopad_program");
+    if (nopad_program != NULL) {
+        iprintf("Found nopad_program = %s\n", nopad_program);
+        settings.nopad_program = (char*)nopad_program;
+    }
+
+    // how the boot rule tells an empty port from a silent pad: ipl (default) or off
+    settings.pad_detect = 1;
+    const char *pad_detect = ini_get(conf, "cubeboot", "pad_detect");
+    if (pad_detect != NULL) {
+        iprintf("Found pad_detect = %s\n", pad_detect);
+        if (strcmp(pad_detect, "off") == 0) settings.pad_detect = 0;
     }
 
     // swiss enable

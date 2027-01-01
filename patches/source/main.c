@@ -21,6 +21,7 @@
 
 #include "video.h"
 #include "dol.h"
+#include "padrule.h"
 #include "boot.h"
 #include "gameid.h"
 
@@ -438,6 +439,15 @@ __attribute_used__ u32 bs2tick() {
         completed_time = gettime();
     }
 
+    // controller boot rule (only when configured; passthrough mode wins)
+    if (!start_passthrough_game) {
+        switch (padrule_tick(cube_state->cube_anim_done, game_enum_running)) {
+            case PADRULE_TICK_WAIT:  return STATE_WAIT_LOAD;
+            case PADRULE_TICK_START: return STATE_START_GAME;
+            default: break;
+        }
+    }
+
     if (start_passthrough_game) {
         if (postboot_delay_ms) {
             u64 elapsed = diff_msec(completed_time, gettime());
@@ -502,7 +512,7 @@ __attribute_used__ void bs2start() {
     extern void tsd_set_native(bool native);
     tsd_set_native(true);
 
-    while (!PADSync());
+    padrule_before_start(); // bounded PADSync() wait; halts for a "stop" decision
     OSDisableInterrupts();
     __OSStopAudioSystem();
 

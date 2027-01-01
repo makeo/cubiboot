@@ -3,3 +3,6 @@
 
 u32 get_symbol_value(Elf32_Shdr* symshdr, Elf32_Sym* syment, char* symstringdata, char* sym_name);
 void set_patch_value(Elf32_Shdr* symshdr, Elf32_Sym* syment, char* symstringdata, char* sym_name, u32 value);
+// Copies a string into a fixed-size char array of the patch ELF (offset selects the element).
+// NULL or "" clears the slot. as_path prefixes a missing '/' unless the value is "stop".
+void set_patch_string(Elf32_Shdr* symshdr, Elf32_Sym* syment, char* symstringdata, char* sym_name, u32 offset, const char *value, u32 max_len, bool as_path);
