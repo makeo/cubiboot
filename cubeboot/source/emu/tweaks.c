@@ -8,6 +8,8 @@
 #include <gccore.h>
 #include "../descrambler.h"
 #include "../ipl.h"
+#include "../elf.h"
+#include "../print.h"
 #include "../boot/ssaram.h"
 #include "../crc32.h"
 #include "../sd.h"
@@ -193,22 +195,30 @@ void ensure_ipl_loaded(uint8_t* bios_buffer) {
     metadata->code_size = code_end_addr - 0x81300000;
 }
 
-void apply_additional_patches() {
-    extern s8 bios_index;
-    if (bios_index < 0)
+// Writes one instruction at the address the revision's linker script gives for `name`.
+static void patch_ipl_instruction(Elf32_Shdr *symshdr, Elf32_Sym *syment, char *symstringdata, const char *name, u32 instruction) {
+    char symbol[96];
+    sprintf(symbol, "%s_%s", current_bios->reloc_prefix, name);
+    u32 addr = get_symbol_value(symshdr, syment, symstringdata, symbol);
+    if (addr == 0) {
+        iprintf("no %s for this IPL\n", symbol);
+        return;
+    }
+    *(u32*)addr = instruction;
+}
+
+void apply_additional_patches(Elf32_Shdr *symshdr, Elf32_Sym *syment, char *symstringdata) {
+    if (current_bios == NULL)
         return;
 
     // disable exi probe for sd slot
-    const char* dev = emu_get_device(); 
+    const char* dev = emu_get_device();
     if (strcmp(dev, "sda") == 0) {
-        u32 probe_card_0[] = { 0x8131b1c4, 0x8131b8f0, 0x8131bc88, 0x8131bca0, 0x8131c29c, 0x8131b81c, 0x8131c3dc };
-        *(u32*)probe_card_0[bios_index] = 0x38600000; // li r3, 0
+        patch_ipl_instruction(symshdr, syment, symstringdata, "exi_probe_slot_a", 0x38600000); // li r3, 0
     } else if (strcmp(dev, "sdb") == 0) {
-        u32 probe_card_1[] = { 0x8131b274, 0x8131b9a0, 0x8131bd38, 0x8131bd50, 0x8131c34c, 0x8131b8cc, 0x8131c48c };
-        *(u32*)probe_card_1[bios_index] = 0x38600000; // li r3, 0
+        patch_ipl_instruction(symshdr, syment, symstringdata, "exi_probe_slot_b", 0x38600000); // li r3, 0
     } else if (strcmp(dev, "sdc") == 0) {
-        u32 init_ad16_addr[] = { 0x81335f54, 0x8135b9b4, 0x8136572c, 0x81365890, 0x8135ef94, 0x8135b8d4, 0x81368c08 };
-        *(u32*)init_ad16_addr[bios_index] = 0x4e800020; // blr
+        patch_ipl_instruction(symshdr, syment, symstringdata, "ad16_init", 0x4e800020); // blr
     }
 }
 

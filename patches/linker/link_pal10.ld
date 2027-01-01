@@ -101,3 +101,8 @@ pal10_EXIDeselect = 0x8135e878;
 pal10_EXISync = 0x8135e13c;
 pal10_EXIImm = 0x8135dd54;
 pal10_EXIImmEx = 0x8135dfb0;
+
+/* instruction sites the loader patches for the mounted SD slot (emu/tweaks.c) */
+pal10_exi_probe_slot_a = 0x8131c29c; /* EXI probe of memory card slot A: li r3, 0 */
+pal10_exi_probe_slot_b = 0x8131c34c; /* EXI probe of memory card slot B: li r3, 0 */
+pal10_ad16_init = 0x8135ef94;        /* AD16 init on serial port 2: blr */

@@ -179,9 +179,10 @@ int main(int argc, char **argv) {
     // load ipl
     bool is_running_dolphin = is_dolphin();
     load_ipl(is_running_dolphin);
+    apply_additional_patches(symshdr, syment, symstringdata);
 
     // disable progressive on unsupported IPLs
-    if (current_bios->version == IPL_NTSC_10) {
+    if (current_bios->rev == IPL_NTSC_10_001) {
         settings.progressive_enabled = FALSE;
     }
 
@@ -196,7 +197,7 @@ int main(int argc, char **argv) {
     char *reloc_prefix = ".reloc";
     u32 reloc_start = 0;
     u32 reloc_end = 0;
-    char *reloc_region = current_bios->reloc_prefix;
+    const char *reloc_region = current_bios->reloc_prefix;
 
     // Patch each appropriate section
     for (int i = 0; i < ehdr->e_shnum; ++i) {

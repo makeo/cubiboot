@@ -1,23 +1,9 @@
+#ifndef IPL_H
+#define IPL_H
+
 #include <gctypes.h>
-
-#define DIRTYCRC(x) x
-#define CLEANCRC(x) x
-#define SDA(x) x
-
-typedef enum ipl_types {
-    IPL_NTSC,
-    IPL_PAL,
-} ipl_types;
-
-typedef enum ipl_version {
-    IPL_NTSC_10,
-    IPL_NTSC_11,
-    IPL_NTSC_12_001,
-    IPL_NTSC_12_101,
-    IPL_PAL_10,
-    IPL_PAL_11,
-    IPL_PAL_12,
-} ipl_version;
+#include "emu/ipl_rev.h"
+#include "elf.h"
 
 typedef struct {
     u16 magic;
@@ -28,18 +14,14 @@ typedef struct {
     u32 code_checksum;
 } ipl_metadata_t;
 
-typedef struct {
-    ipl_version version;
-    ipl_types type;
-    char *name;
-    char *reloc_prefix;
-    char *patch_suffix;
-    u32 clean_crc;
-    u32 dirty_crc;
-    u32 sda;
-} bios_item_t;
-
-extern bios_item_t *current_bios;
+// The revision in memory at 0x81300000 once load_ipl() has run.
+extern const ipl_revision_info_t *current_bios;
 
 void load_ipl(bool is_running_dolphin);
 u32 get_sda_address();
+
+// Instruction patches for the mounted SD slot (emu/tweaks.c), at the addresses the revision's
+// linker script names (patches/linker/link_<prefix>.ld); needs the parsed patches.elf.
+void apply_additional_patches(Elf32_Shdr *symshdr, Elf32_Sym *syment, char *symstringdata);
+
+#endif // IPL_H

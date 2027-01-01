@@ -99,3 +99,8 @@ ntsc12_001_EXIDeselect = 0x81364790;
 ntsc12_001_EXISync = 0x81363f4c;
 ntsc12_001_EXIImm = 0x81363b64;
 ntsc12_001_EXIImmEx = 0x81363dc0;
+
+/* instruction sites the loader patches for the mounted SD slot (emu/tweaks.c) */
+ntsc12_001_exi_probe_slot_a = 0x8131bc88; /* EXI probe of memory card slot A: li r3, 0 */
+ntsc12_001_exi_probe_slot_b = 0x8131bd38; /* EXI probe of memory card slot B: li r3, 0 */
+ntsc12_001_ad16_init = 0x8136572c;        /* AD16 init on serial port 2: blr */

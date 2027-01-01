@@ -20,7 +20,7 @@
 #include "dol_tex_bin.h"
 #include "font.h"
 #include "boot.h"
-#include "ipl.h"
+#include "emu/ipl_rev.h"
 #include "os.h"
 
 #include "time.h"

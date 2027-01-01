@@ -55,8 +55,7 @@ ATTRIBUTE_ALIGN(32) static u8 bios_buffer[IPL_SIZE];
 static u32 bs2_size = IPL_SIZE - BS2_CODE_OFFSET;
 static u8 *bs2 = (u8*)(BS2_BASE_ADDR);
 
-s8 bios_index = -1;
-bios_item_t *current_bios;
+const ipl_revision_info_t *current_bios;
 
 #ifdef TEST_IPL_PATH
 char *bios_path = TEST_IPL_PATH;
@@ -64,34 +63,18 @@ char *bios_path = TEST_IPL_PATH;
 char *bios_path = "/ipl.bin";
 #endif
 
-// NOTE: these are not ipl.bin CRCs, but decoded ipl[0x100:] hashes
-// FIXME: this is over-reading by a lot (not fixed to code size)
-bios_item_t bios_table[] = {
-    {IPL_NTSC_10,      IPL_NTSC,  "gc-ntsc-10",      "ntsc10",       "VER_NTSC_10",      CLEANCRC(0xbb05745c), DIRTYCRC(0x2487919c), SDA(0x81465320)},
-    {IPL_NTSC_11,      IPL_NTSC,  "gc-ntsc-11",      "ntsc11",       "VER_NTSC_11",      CLEANCRC(0x6cd1acb5), DIRTYCRC(0x53faeffc), SDA(0x81489120)},
-    {IPL_NTSC_12_001,  IPL_NTSC,  "gc-ntsc-12_001",  "ntsc12_001",   "VER_NTSC_12_001",  CLEANCRC(0xedf79188), DIRTYCRC(0xdc527533), SDA(0x8148b1c0)},
-    {IPL_NTSC_12_101,  IPL_NTSC,  "gc-ntsc-12_101",  "ntsc12_101",   "VER_NTSC_12_101",  CLEANCRC(0x65434097), DIRTYCRC(0x84075b6d), SDA(0x8148b640)},
-    {IPL_PAL_10,       IPL_PAL,   "gc-pal-10",       "pal10",        "VER_PAL_10",       CLEANCRC(0x9391a4d2), DIRTYCRC(0xeadf6ce5), SDA(0x814b4fc0)},
-    {IPL_PAL_11,       IPL_PAL,   "gc-pal-11",       "pal11",        "VER_PAL_11",       CLEANCRC(0x3e9af028), DIRTYCRC(0x76b301de), SDA(0x81483de0)}, // MPAL
-    {IPL_PAL_12,       IPL_PAL,   "gc-pal-12",       "pal12",        "VER_PAL_12",       CLEANCRC(0xa53af44f), DIRTYCRC(0x89f5a81a), SDA(0x814b7280)},
-};
-
 extern void __SYS_ReadROM(void *buf,u32 len,u32 offset);
 
 extern u64 gettime(void);
 extern u32 diff_msec(s64 start,s64 end);
 
-static bool valid = false;
 
 void post_ipl_loaded() {
-    iprintf("IPL index = %d\n", bios_index);
-
-    current_bios = &bios_table[bios_index];
     iprintf("IPL %s loaded...\n", current_bios->name);
 
-    if (current_bios->type == IPL_PAL && VIDEO_GetCurrentTvMode() == VI_NTSC) {
+    if (current_bios->region == IPL_PAL && VIDEO_GetCurrentTvMode() == VI_NTSC) {
         iprintf("Switching to VI to PAL\n");
-        if (current_bios->version == IPL_PAL_11) {
+        if (current_bios->rev == IPL_MPAL_11) {
             rmode = &TVPal528IntDf;
         } else {
             rmode = &TVMpal480IntDf;
@@ -154,23 +137,8 @@ void load_ipl_file() {
     u32 crc = csp_crc32_memory(bs2, bs2_size);
     iprintf("Read IPL crc=%08x\n", crc);
 
-#ifdef FORCE_IPL_LOAD
-    // temp before adding back IPL files
-    for(int i = 0; i < sizeof(bios_table) / sizeof(bios_table[0]); i++) {
-        bios_table[i].dirty_crc = crc;
-    }
-#endif
-
-    valid = false;
-    for(int i = 0; i < sizeof(bios_table) / sizeof(bios_table[0]); i++) {
-        if(bios_table[i].dirty_crc == crc && bios_table[i].sda == sda) {
-            bios_index = i;
-            valid = true;
-            break;
-        }
-    }
-
-    if (!valid) {
+    current_bios = ipl_revision_by_crc(crc, sda);
+    if (current_bios == NULL) {
         prog_halt("Bad IPL image\n");
     }
 }
@@ -218,31 +186,20 @@ void load_ipl(bool is_running_dolphin) {
     u32 crc = tinf_crc32((void*)BS2_BASE_ADDR, metadata.code_size);
     iprintf("Read BS2 crc=%08x\n", crc);
 
-    valid = false;
-    for(int i = 0; i < sizeof(bios_table) / sizeof(bios_table[0]); i++) {
-        if(bios_table[i].dirty_crc == crc && bios_table[i].sda == sda) {
-            bios_index = i;
-            valid = true;
-            break;
-        }
-    }
+    current_bios = ipl_revision_by_crc(crc, sda);
 
 #ifdef FORCE_IPL_LOAD
     // TEST ONLY
-    valid = false;
+    current_bios = NULL;
 #endif
 
-    iprintf("BS2 is valid? = %d\n", valid);
-    if (!valid) {
+    iprintf("BS2 is valid? = %d\n", current_bios != NULL);
+    if (current_bios == NULL) {
         iprintf("FALLBACK: loading IPL from %s\n", bios_path);
         load_ipl_file();
     }
 
     post_ipl_loaded();
-
-    extern void apply_additional_patches();
-    apply_additional_patches();
-    return;
 }
 
 u32 get_sda_address() {

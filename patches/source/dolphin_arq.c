@@ -4,7 +4,7 @@
 #include "reloc.h"
 #include "attr.h"
 
-#include "ipl.h"
+#include "emu/ipl_rev.h"
 
 void dolphin_ARAMInit() {
     ipl_revision_t rev = get_ipl_revision();
