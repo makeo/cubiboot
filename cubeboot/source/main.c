@@ -38,6 +38,7 @@
 
 #include "flippy_sync.h"
 #include "sram.h"
+#include "emu/tweaks.h"
 
 #define DEFAULT_FIFO_SIZE (256 * 1024)
 
@@ -169,6 +170,38 @@ int main(int argc, char **argv) {
     // setup settings
     iprintf("Loading settings\n");
     load_settings();
+
+    // No card mounted: show a message and retry every second until one is found.
+    extern bool flippy_emu_mount();
+    extern int emu_sd_device;
+    if (emu_sd_device < 0) {
+#ifdef VIDEO_ENABLE
+        console_init(xfb, 20, 20, rmode->fbWidth, rmode->xfbHeight, rmode->fbWidth * VI_DISPLAY_PIX_SZ);
+#endif
+        int shown = -1;
+        while (emu_sd_device < 0) {
+            if (emu_mount_result != shown) {
+                shown = emu_mount_result;
+                printf("\x1b[2J\n\n\n  cubiboot\n\n");
+                if (shown == EMU_MOUNT_UNREADABLE) {
+                    printf("  The SD card cannot be read (no FAT32 or exFAT file system).\n\n"
+                           "  Please insert an exFAT formatted SD card to continue...\n");
+                } else {
+                    printf("  Please insert an SD card to continue...\n");
+                }
+            }
+            for (int i = 0; i < 60; i++) VIDEO_WaitVSync(); // one second
+            flippy_emu_mount();
+        }
+        // Blank the screen again so the rest of the boot stays silent.
+#ifdef VIDEO_ENABLE
+        VIDEO_ClearFrameBuffer(rmode, xfb, COLOR_BLACK);
+        VIDEO_SetBlack(TRUE);
+        VIDEO_Flush();
+        VIDEO_WaitVSync();
+#endif
+        load_settings();
+    }
 
     // fix sram
     set_sram_swiss(true);
