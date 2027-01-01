@@ -371,9 +371,9 @@ __attribute_used__ void pre_menu_init(int unk) {
     mod_cube_text();
     mod_cube_anim();
 
-    // delay before boot animation (to wait for GCVideo)
+    // delay before boot animation (to wait for GCVideo), milliseconds -> frames
     const int fps = rmode->viTVMode >> 2 == VI_NTSC ? 60 : 50;
-    const int total_frames = preboot_delay_ms / fps;
+    const int total_frames = (preboot_delay_ms * fps) / 1000;
     for (int i = 0; i < total_frames; i++) {
         VIWaitForRetrace();
     }
