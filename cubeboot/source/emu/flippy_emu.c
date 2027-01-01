@@ -26,6 +26,9 @@ int emu_sd_device = -1;
 #endif
 static const char* device_prio[] = { "sdc", "sdb", "sda" };
 
+// Result of the last mount attempt (EMU_MOUNT_* in tweaks.h).
+int emu_mount_result = EMU_MOUNT_NO_CARD;
+
 static bool passthrough = false;
 
 const char* emu_get_device() {
@@ -56,14 +59,19 @@ bool flippy_emu_mount() {
 
 	if (emu_sd_device < 0) {
 		int num_devices = sizeof(device_prio) / sizeof(device_prio[0]);
+		emu_mount_result = EMU_MOUNT_NO_CARD;
 		for (int i = 0; i < num_devices; i++) {
 			static char mount_path[256];
 			memcpy(mount_path, device_prio[i], strlen(device_prio[i]) + 1);
 			strcat(mount_path, ":");
-			if (f_mount(&fs, mount_path, 1) == FR_OK) {
+			FRESULT res = f_mount(&fs, mount_path, 1);
+			if (res == FR_OK) {
 				emu_sd_device = i;
+				emu_mount_result = EMU_MOUNT_OK;
 				return true;
 			}
+			// A card answered but FatFS cannot mount it (not FAT32/exFAT, or damaged).
+			if (res != FR_NOT_READY && res != FR_DISK_ERR) emu_mount_result = EMU_MOUNT_UNREADABLE;
 		}
 		return false;
 	}

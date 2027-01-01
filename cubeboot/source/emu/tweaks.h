@@ -13,6 +13,12 @@ extern "C" {
 
 const char* emu_get_device();
 
+// Result of the last flippy_emu_mount() call.
+#define EMU_MOUNT_OK         0  // a card is mounted
+#define EMU_MOUNT_NO_CARD    1  // no card in any slot
+#define EMU_MOUNT_UNREADABLE 2  // a card answered but FatFS cannot mount it
+extern int emu_mount_result;
+
 #ifdef IPL_CODE
 void emu_update_boot();
 bool emu_can_boot(gm_file_type_t type);

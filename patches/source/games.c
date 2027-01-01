@@ -494,17 +494,18 @@ gm_list_info gm_list_files(const char *target_dir) {
     OSReport("Listing files in %s\n", target_dir);
     u64 start_time = gettime();
 
+    // Without a readable card, return an empty listing.
+    gm_list_info empty = { .num_paths = 0 };
     int res = dvd_custom_open(target_dir, FILE_ENTRY_TYPE_DIR, 0);
     if (res != 0) {
-        OSReport("PANIC: SD Card could not be opened\n");
-        while(1);
+        OSReport("SD card could not be opened, empty list\n");
+        return empty;
     }
 
-    // TODO: if the SD card is not inserted this would be a good place to bail out 
     file_status_t *status = dvd_custom_status();
-    if (status->result != 0) {
-        OSReport("PANIC: SD Card could not be opened\n");
-        while(1);
+    if (status == NULL || status->result != 0) {
+        OSReport("SD card could not be opened, empty list\n");
+        return empty;
     }
 
     uint8_t dir_fd = status->fd;
